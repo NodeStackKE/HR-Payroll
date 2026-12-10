@@ -1,4 +1,4 @@
-export { env, envSchema, parseEnv, type AppEnv } from "./env.js";
+export { env, envSchema, getEnv, parseEnv, type AppEnv } from "./env.js";
 export {
   createRedisClient,
   getRedisConfig,

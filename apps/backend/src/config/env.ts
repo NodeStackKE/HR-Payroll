@@ -58,4 +58,22 @@ export function parseEnv(source: Record<string, string | undefined>): AppEnv {
   return result.data;
 }
 
-export const env: AppEnv = parseEnv(process.env);
+let cachedEnv: AppEnv | null = null;
+
+export function getEnv(source: Record<string, string | undefined> = process.env): AppEnv {
+  if (source === process.env && cachedEnv) {
+    return cachedEnv;
+  }
+
+  const parsed = parseEnv(source);
+  if (source === process.env) {
+    cachedEnv = parsed;
+  }
+  return parsed;
+}
+
+export const env: AppEnv = new Proxy({} as AppEnv, {
+  get(_target, prop: keyof AppEnv) {
+    return getEnv()[prop];
+  },
+});
