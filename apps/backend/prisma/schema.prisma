@@ -1,3 +1,14 @@
+// Prisma Schema — HR & Payroll Management System
+// Conventions documented in: docs/engineering/database-policy.md (DB-002)
+//
+// Core Rules:
+// - Models: Singular PascalCase -> @@map("plural_snake_case")
+// - Fields: camelCase -> @map("snake_case")
+// - IDs: String @id @default(uuid())
+// - Timestamps: createdAt / updatedAt mapped to created_at / updated_at
+// - Money: Decimal @db.Decimal(14, 2) (never Float)
+// - Indexes: Index all foreign keys and tenant-scoped query filters
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -7,11 +18,15 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// Initial health/connectivity verification model (DB-001 foundation)
+// Initial health/connectivity verification model (DB-001 foundation, aligned with DB-002 conventions)
 model DatabaseHealthCheck {
   id        String   @id @default(uuid())
   status    String   @default("connected")
   checkedAt DateTime @default(now()) @map("checked_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
+  @@index([status])
+  @@index([checkedAt])
   @@map("database_health_checks")
 }
