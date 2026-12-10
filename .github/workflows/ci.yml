@@ -1,4 +1,4 @@
-name: CI
+name: CI Quality Gate
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
     branches: [main, dev]
 
 jobs:
-  build:
+  quality-gate:
     runs-on: ubuntu-latest
     services:
       redis:
@@ -21,32 +21,59 @@ jobs:
           --health-retries 5
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v3
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
         with:
           version: 9
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'pnpm'
 
-      - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile --ignore-scripts
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Run linter
+        run: |
+          if ls eslint.config.* .eslintrc* 2>/dev/null | grep -q .; then
+            pnpm run lint
+          else
+            echo "No root ESLint config found; skipping lint step."
+          fi
 
       - name: Generate Prisma Client
         env:
           DATABASE_URL: "postgresql://postgres:password@localhost:5432/payroll?schema=public"
         run: pnpm --filter @payroll/api db:generate
 
-      - name: Typecheck API
-        run: pnpm --filter @payroll/api typecheck
+      - name: Run type checking
+        run: |
+          pnpm --filter @payroll/api typecheck
+          if [ -f apps/frontend/package.json ]; then
+            pnpm --filter @payroll/web typecheck
+          fi
 
-      - name: Build API
+      - name: Build backend
         run: pnpm --filter @payroll/api build
 
-      - name: Run API Tests
+      - name: Build frontend
+        run: |
+          if [ -f apps/frontend/package.json ]; then
+            if node -e 'const p = require("./apps/frontend/package.json"); process.exit(p.scripts && p.scripts.build ? 0 : 1)'; then
+              pnpm --filter @payroll/web build
+            else
+              pnpm --filter @payroll/web typecheck
+            fi
+          else
+            echo "apps/frontend/package.json not present yet; skipping frontend build."
+          fi
+
+      - name: Run backend tests
         env:
           DATABASE_URL: "postgresql://postgres:password@localhost:5432/payroll?schema=public"
           REDIS_URL: "redis://localhost:6379"
