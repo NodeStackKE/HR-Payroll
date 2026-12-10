@@ -28,3 +28,12 @@ jobs:
         env:
           DATABASE_URL: "postgresql://postgres:password@localhost:5432/payroll?schema=public"
         run: pnpm --filter @payroll/api db:generate
+
+      - name: Typecheck API
+        run: pnpm --filter @payroll/api typecheck
+
+      - name: Build API
+        run: pnpm --filter @payroll/api build
+
+      - name: Run API Tests
+        run: pnpm --filter @payroll/api test
